@@ -1,0 +1,142 @@
+{% extends 'cuentas/base.html' %}
+{% load static %}
+
+{% block title %}Usuarios del Sistema{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="bi bi-people"></i> Usuarios del Sistema</h2>
+            <p class="text-muted mb-0">Total: {{ usuarios.count }} usuario{{ usuarios.count|pluralize }}</p>
+        </div>
+        <div>
+            <a href="{% url 'perfil' %}" class="btn btn-outline-secondary me-2">
+                <i class="bi bi-arrow-left"></i> Mi perfil
+            </a>
+            {% if user.is_staff %}
+            <a href="{% url 'panel_admin' %}" class="btn btn-outline-primary">
+                <i class="bi bi-shield-lock"></i> Panel Admin
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    
+    {% if usuarios %}
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle" id="usuariosTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Usuario</th>
+                            <th>Nombre</th>
+                            <th>
+                                {% if user.is_staff %}📧 Email{% else %}🔒 Contacto{% endif %}
+                            </th>
+                            <th>Estado</th>
+                            <th>Rol</th>
+                            <th class="text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in usuarios %}
+                        <tr data-username="{{ u.username|lower }}" data-email="{{ u.email|lower }}">
+                            <td>
+                                <strong>{{ u.username }}</strong>
+                                {% if u.id == user.id %}
+                                    <span class="badge bg-primary ms-1">Tú</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {{ u.first_name|default:"-" }} {{ u.last_name|default:"" }}
+                            </td>
+                            <td>
+                                {% if user.is_staff %}
+                                    {{ u.email|default:"<span class='text-muted'>No registrado</span>"|safe }}
+                                {% else %}
+                                    <span class="text-muted" title="Solo administradores pueden ver correos">
+                                        🔒 Oculto
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if u.is_active %}
+                                    <span class="badge bg-success">✅ Activo</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">⏸️ Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if u.is_staff or u.is_superuser %}
+                                    <span class="badge bg-warning text-dark">👑 Admin</span>
+                                {% else %}
+                                    <span class="badge bg-info">👤 Usuario</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="btn-group">
+                                    <!-- 💬 Iniciar Chat (SOLO si está activo) -->
+                                    {% if u.is_active %}
+                                    <a href="{% url 'chat_detalle' u.id %}" 
+                                       class="btn btn-sm btn-primary" 
+                                       title="Iniciar chat con {{ u.username }}">
+                                        <i class="bi bi-chat-dots"></i> Chat
+                                    </a>
+                                    {% else %}
+                                    <button class="btn btn-sm btn-secondary" disabled title="Usuario inactivo">
+                                        <i class="bi bi-chat-dots"></i> Chat
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="bi bi-people" style="font-size: 4rem; color: #ccc;"></i>
+        <h4 class="text-muted mt-3">No hay otros usuarios registrados</h4>
+        <p class="text-muted">Sé el primero en invitar a alguien.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Buscador flotante -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+    <div class="card shadow">
+        <div class="card-body p-2">
+            <input type="text" 
+                   id="searchInput" 
+                   class="form-control form-control-sm" 
+                   placeholder="🔍 Buscar usuario..."
+                   onkeyup="filtrarUsuarios()"
+                   style="width: 250px;">
+        </div>
+    </div>
+</div>
+
+<script>
+function filtrarUsuarios() {
+    const input = document.getElementById('searchInput');
+    const filter = input.value.toLowerCase();
+    const table = document.getElementById('usuariosTable');
+    const rows = table.getElementsByTagName('tr');
+    
+    for (let i = 1; i < rows.length; i++) {
+        const username = rows[i].dataset.username || '';
+        const email = rows[i].dataset.email || '';
+        
+        if (username.includes(filter) || email.includes(filter)) {
+            rows[i].style.display = '';
+        } else {
+            rows[i].style.display = 'none';
+        }
+    }
+}
+</script>
+{% endblock %}

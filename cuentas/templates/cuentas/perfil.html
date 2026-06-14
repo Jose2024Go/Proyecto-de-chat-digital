@@ -1,0 +1,162 @@
+{% extends 'cuentas/base.html' %}
+{% load static %}
+
+{% block title %}Mi Perfil - {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h2 class="mb-1">👤 Mi Perfil</h2>
+                    <p class="text-muted mb-0">Gestiona tu cuenta y configuración</p>
+                </div>
+                <a href="{% url 'editar_perfil' %}" class="btn btn-primary">
+                    <i class="bi bi-pencil"></i> Editar Perfil
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Información Personal -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-person"></i> Información Personal</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <th class="text-muted">Usuario:</th>
+                            <td><strong>{{ user.username }}</strong></td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">Email:</th>
+                            <td>{{ user.email|default:"<span class='text-muted'>No registrado</span>" }}</td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">Nombre:</th>
+                            <td>{{ user.first_name|default:"-" }} {{ user.last_name|default:"" }}</td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">Fecha de registro:</th>
+                            <td>{{ user.date_joined|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                        <tr>
+                            <th class="text-muted">Último acceso:</th>
+                            <td>{{ user.last_login|date:"d/m/Y H:i"|default:"Nunca" }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="bi bi-graph-up"></i> Estadísticas</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-primary mb-0">{{ stats.mensajes_enviados|default:0 }}</h3>
+                                <small class="text-muted">Mensajes Enviados</small>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="text-center p-3 bg-light rounded">
+                                <h3 class="text-success mb-0">{{ stats.mensajes_recibidos|default:0 }}</h3>
+                                <small class="text-muted">Mensajes Recibidos</small>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <div class="text-center p-3 bg-primary bg-opacity-10 rounded">
+                                <h3 class="text-danger mb-0">{{ stats.mensajes_no_leidos|default:0 }}</h3>
+                                <small class="text-muted">Mensajes No Leídos</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estado de Cuenta -->
+        <div class="col-md-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0"><i class="bi bi-shield-lock"></i> Estado de Cuenta</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-3">
+                                <span class="badge {% if user.is_active %}bg-success{% else %}bg-secondary{% endif %} me-2">
+                                    {% if user.is_active %}✅{% else %}⏸️{% endif %}
+                                </span>
+                                <span>Cuenta {% if user.is_active %}Activa{% else %}Inactiva{% endif %}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-3">
+                                <span class="badge {% if user.is_staff %}bg-warning text-dark{% else %}bg-info{% endif %} me-2">
+                                    {% if user.is_staff %}👑{% else %}👤{% endif %}
+                                </span>
+                                <span>{% if user.is_staff %}Administrador{% else %}Usuario{% endif %}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex align-items-center mb-3">
+                                <span class="badge {% if user.is_superuser %}bg-danger{% else %}bg-secondary{% endif %} me-2">
+                                    {% if user.is_superuser %}🔥{% else %}🔒{% endif %}
+                                </span>
+                                <span>{% if user.is_superuser %}Superusuario{% else %}Usuario Normal{% endif %}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Acciones Rápidas -->
+        <div class="col-md-12">
+            <div class="card shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="bi bi-lightning"></i> Acciones Rápidas</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-3 col-sm-6">
+                            <a href="{% url 'chat_lista' %}" class="btn btn-outline-primary w-100">
+                                <i class="bi bi-chat-dots"></i><br>Ir a Chat
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <a href="{% url 'cambiar_contrasena' %}" class="btn btn-outline-warning w-100">
+                                <i class="bi bi-key"></i><br>Cambiar Contraseña
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <a href="{% url 'lista_usuarios' %}" class="btn btn-outline-success w-100">
+                                <i class="bi bi-people"></i><br>Ver Usuarios
+                            </a>
+                        </div>
+                        <div class="col-md-3 col-sm-6">
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-danger w-100">
+                                    <i class="bi bi-box-arrow-right"></i><br>Cerrar Sesión
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

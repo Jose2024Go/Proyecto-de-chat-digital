@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inicio - Mi Sistema</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+        h1 { color: #667eea; margin-bottom: 16px; font-size: 2rem; }
+        p { color: #666; margin-bottom: 24px; line-height: 1.5; }
+        .btn {
+            display: inline-block;
+            padding: 12px 30px;
+            margin: 8px;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: 0.3s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn:hover { background: #5568d3; transform: translateY(-2px); }
+        .btn-outline {
+            background: transparent;
+            border: 2px solid #667eea;
+            color: #667eea;
+        }
+        .btn-outline:hover { background: #667eea; color: white; }
+        .user-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔐 Sistema de Login</h1>
+        <p>Bienvenido a nuestra plataforma segura. Inicia sesión o crea una cuenta para continuar.</p>
+        
+        {% if user.is_authenticated %}
+            <div class="user-info">
+                👋 Hola, <strong>{{ user.username }}</strong>
+            </div>
+            <a href="{% url 'perfil' %}" class="btn">Ir a mi perfil</a>
+            <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-outline">Cerrar sesión</button>
+            </form>
+        {% else %}
+            <a href="{% url 'login' %}" class="btn">Iniciar sesión</a>
+            <a href="{% url 'registro' %}" class="btn btn-outline">Registrarse</a>
+        {% endif %}
+    </div>
+</body>
+</html>

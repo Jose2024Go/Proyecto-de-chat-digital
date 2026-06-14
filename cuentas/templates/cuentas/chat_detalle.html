@@ -1,0 +1,299 @@
+{% extends 'cuentas/base.html' %}
+{% load static %}
+
+{% block title %}Chat con {{ receptor.username }}{% endblock %}
+
+{% block content %}
+<div class="chat-container">
+    <!-- Header del chat -->
+    <div class="chat-header d-flex align-items-center justify-content-between p-3 border-bottom">
+        <div class="d-flex align-items-center">
+            <a href="{% url 'chat_lista' %}" class="btn btn-link text-decoration-none me-2">←</a>
+            <div>
+                <h5 class="mb-0">{{ receptor.username }}</h5>
+                <small class="text-muted">
+                    {{ total_mensajes }} mensaje{{ total_mensajes|pluralize }}
+                </small>
+            </div>
+        </div>
+        <span class="badge bg-success">En línea</span>
+    </div>
+    
+    <!-- Área de mensajes -->
+    <div class="chat-messages p-3" id="chat-messages">
+        {% if mensajes %}
+            {% for msg in mensajes %}
+            <!-- ✅ Agregado data-timestamp para polling -->
+            <div class="message {% if msg.is_mine %}message-mine{% else %}message-other{% endif %} mb-3"
+                 data-timestamp="{{ msg.timestamp.isoformat }}"
+                 data-message-id="{{ msg.id }}">
+                <div class="message-bubble p-3 rounded-3">
+                    <p class="mb-1">{{ msg.content|linebreaksbr }}</p>
+                    <small class="message-meta text-muted d-block mt-1">
+                        {{ msg.timestamp|date:"H:i" }}
+                        {% if msg.is_mine %}
+                            {% if msg.is_read %}✓ Leído{% else %}○ Enviado{% endif %}
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="text-center text-muted py-5">
+                <p class="mb-0">💬 No hay mensajes aún.</p>
+                <small>¡Sé el primero en escribir!</small>
+            </div>
+        {% endif %}
+    </div>
+    
+    <!-- Formulario de envío -->
+    <div class="chat-input p-3 border-top">
+        <form method="post" class="d-flex gap-2" id="chat-form">
+            {% csrf_token %}
+            <div class="flex-grow-1">
+                {{ form.content }}
+                {% if form.content.errors %}
+                    <div class="invalid-feedback d-block">{{ form.content.errors.0 }}</div>
+                {% endif %}
+            </div>
+            <button type="submit" class="btn btn-primary px-4">
+                Enviar ➤
+            </button>
+        </form>
+        <small class="text-muted d-block mt-2">
+            🔐 Los mensajes se cifran antes de enviar. Solo {{ receptor.username }} podrá leerlos.
+        </small>
+    </div>
+</div>
+
+<style>
+.chat-container {
+    max-width: 800px;
+    margin: 0 auto;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    height: calc(100vh - 100px);
+    display: flex;
+    flex-direction: column;
+}
+.chat-header {
+    background: #f8f9fa;
+    border-radius: 12px 12px 0 0;
+}
+.chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    background: #f8f9fa;
+}
+.message-bubble {
+    max-width: 75%;
+    word-wrap: break-word;
+}
+.message-mine {
+    display: flex;
+    justify-content: flex-end;
+}
+.message-mine .message-bubble {
+    background: #667eea;
+    color: white;
+    border-bottom-right-radius: 4px;
+}
+.message-other .message-bubble {
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-bottom-left-radius: 4px;
+}
+.message-meta {
+    font-size: 0.75rem;
+}
+.chat-input {
+    background: white;
+    border-radius: 0 0 12px 12px;
+}
+.chat-input textarea {
+    width: 100%;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 10px 15px;
+    resize: none;
+    transition: border-color 0.2s;
+}
+.chat-input textarea:focus {
+    border-color: #667eea;
+    outline: none;
+}
+/* Animación para mensajes nuevos */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.message.new {
+    animation: fadeIn 0.3s ease-out;
+}
+</style>
+
+{% block extra_js %}
+<script>
+// =============================================================================
+// 🔄 CHAT EN TIEMPO REAL - AJAX POLLING
+// =============================================================================
+
+document.addEventListener('DOMContentLoaded', function() {
+    const chatBox = document.getElementById('chat-messages');
+    const chatForm = document.getElementById('chat-form');
+    const chatPollUrl = "{% url 'chat_poll_messages' receptor.id %}";
+    let lastTimestamp = null;
+    let pollInterval = null;
+    let isSending = false;
+    
+    // Obtener timestamp del último mensaje existente
+    const messages = document.querySelectorAll('#chat-messages .message');
+    if (messages.length > 0) {
+        const lastMsg = messages[messages.length - 1];
+        lastTimestamp = lastMsg.dataset.timestamp || null;
+    }
+    
+    // Función para consultar nuevos mensajes
+    function pollNewMessages() {
+        if (isSending) return; // No poll mientras se envía
+        
+        const url = `{% url 'chat_poll_messages' receptor.id %}?last_timestamp=${encodeURIComponent(lastTimestamp || '')}`;
+        
+        fetch(url, {
+            method: 'GET',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.messages && data.messages.length > 0) {
+                // Agregar nuevos mensajes al chat
+                data.messages.forEach(msg => {
+                    if (!document.querySelector(`[data-message-id="${msg.id}"]`)) {
+                        appendMessage(msg, true); // true = es nuevo, animar
+                    }
+                });
+                
+                // Actualizar timestamp para próxima consulta
+                if (data.last_timestamp) {
+                    lastTimestamp = data.last_timestamp;
+                }
+                
+                // Auto-scroll al final
+                scrollToBottom();
+                
+                // Actualizar badge de no-leídos en navbar
+                if (data.unread_count !== undefined) {
+                    updateUnreadBadge(data.unread_count);
+                }
+            }
+        })
+        .catch(error => {
+            console.warn('Error polling messages:', error);
+            // Reintentar en 10 segundos si hay error de red
+            setTimeout(pollNewMessages, 10000);
+        });
+    }
+    
+    // Función para agregar un mensaje al DOM
+    function appendMessage(msg, isNew = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${msg.is_mine ? 'message-mine' : 'message-other'} mb-3${isNew ? ' new' : ''}`;
+        messageDiv.dataset.timestamp = msg.timestamp;
+        messageDiv.dataset.messageId = msg.id;
+        
+        const time = new Date(msg.timestamp);
+        const timeStr = time.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+        
+        // Escape HTML para prevenir XSS
+        const content = escapeHtml(msg.content).replace(/\n/g, '<br>');
+        
+        messageDiv.innerHTML = `
+            <div class="message-bubble p-3 rounded-3">
+                <p class="mb-1">${content}</p>
+                <small class="message-meta text-muted d-block mt-1">
+                    ${timeStr}
+                    ${msg.is_mine ? (msg.is_read ? '✓ Leído' : '○ Enviado') : ''}
+                </small>
+            </div>
+        `;
+        
+        chatBox.appendChild(messageDiv);
+    }
+    
+    // Función para scroll automático al final
+    function scrollToBottom() {
+        if (chatBox) {
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    }
+    
+    // Actualizar badge de mensajes no-leídos en navbar
+    function updateUnreadBadge(count) {
+        const badge = document.querySelector('.navbar-nav .badge.rounded-pill');
+        if (badge) {
+            if (count > 0) {
+                badge.textContent = count;
+                badge.style.display = '';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+    }
+    
+    // Función para escapar HTML (previene XSS)
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    // Función para obtener CSRF token de cookies
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    // Manejar envío de formulario con AJAX para mejor UX
+    if (chatForm) {
+        chatForm.addEventListener('submit', function(e) {
+            // No prevenimos el submit normal para mantener compatibilidad,
+            // pero marcamos que estamos enviando para pausar polling brevemente
+            isSending = true;
+            setTimeout(() => { isSending = false; }, 2000);
+        });
+    }
+    
+    // Iniciar polling cada 3 segundos
+    pollInterval = setInterval(pollNewMessages, 3000);
+    
+    // Poll inmediato al cargar por si hay mensajes pendientes
+    setTimeout(pollNewMessages, 500);
+    
+    // Detener polling al salir de la página (limpieza)
+    window.addEventListener('beforeunload', function() {
+        if (pollInterval) {
+            clearInterval(pollInterval);
+        }
+    });
+    
+    // Scroll inicial al cargar
+    scrollToBottom();
+});
+</script>
+{% endblock %}
+{% endblock %}

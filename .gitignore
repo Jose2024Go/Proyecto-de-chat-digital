@@ -1,0 +1,30 @@
+# 🐍 Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# 🗄️ Base de datos y archivos temporales
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+
+# 🔐 Variables de entorno y secretos
+.env
+.env.local
+*.key
+*.pem
+
+#  Django
+staticfiles/
+media/
+.DS_Store
+.vscode/
+.idea/

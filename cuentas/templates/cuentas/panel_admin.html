@@ -1,0 +1,362 @@
+{% extends 'cuentas/base.html' %}
+{% load static %}
+
+{% block title %}🎛️ Panel de Administrador{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Header del Panel -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <div>
+            <h2 class="text-primary mb-1">🎛️ Panel de Administrador</h2>
+            <p class="text-muted mb-0">
+                Bienvenido, <strong>{{ user.username }}</strong> • 
+                <span class="badge bg-warning text-dark">👑 Superusuario</span>
+            </p>
+        </div>
+        <div class="text-end">
+            <a href="{% url 'perfil' %}" class="btn btn-outline-secondary btn-sm me-2">
+                ← Mi perfil
+            </a>
+            <form method="post" action="{% url 'logout' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger btn-sm">🚪 Cerrar sesión</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 📊 Estadísticas del Sistema -->
+    {% if stats %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-primary h-100">
+                <div class="card-body text-center">
+                    <h3 class="text-primary mb-0">{{ stats.total_usuarios }}</h3>
+                    <small class="text-muted">Total Usuarios</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-success h-100">
+                <div class="card-body text-center">
+                    <h3 class="text-success mb-0">{{ stats.usuarios_activos }}</h3>
+                    <small class="text-muted">Activos</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-warning h-100">
+                <div class="card-body text-center">
+                    <h3 class="text-warning mb-0">{{ stats.administradores }}</h3>
+                    <small class="text-muted">Administradores</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card stat-card border-info h-100">
+                <div class="card-body text-center">
+                    <h3 class="text-info mb-0">{{ stats.mensajes_totales }}</h3>
+                    <small class="text-muted">Mensajes Cifrados</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 🔍 Buscador y Filtros -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-6">
+                    <div class="input-group">
+                        <span class="input-group-text">🔍</span>
+                        <input type="text" 
+                               id="searchInput" 
+                               class="form-control" 
+                               placeholder="Buscar por usuario, email o nombre..."
+                               onkeyup="filtrarTabla()">
+                    </div>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <button class="btn btn-outline-secondary btn-sm me-2" onclick="resetFiltros()">
+                        🔄 Limpiar
+                    </button>
+                    <!-- ✅ CORREGIDO: URL directa al admin de usuarios de Django -->
+                    <a href="/admin/auth/user/" class="btn btn-outline-primary btn-sm" target="_blank">
+                        ⚙️ Admin Nativo Django
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 📋 Tabla de Usuarios -->
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">👥 Gestión de Usuarios</h5>
+            <span class="badge bg-secondary">{{ usuarios.count }} registros</span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="usuariosTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>ID</th>
+                        <th>Usuario</th>
+                        <th>📧 Email</th>
+                        <th>Nombre</th>
+                        <th>Estado</th>
+                        <th>Rol</th>
+                        <th>Registro</th>
+                        <th class="text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr class="{% if u.id == user.id %}table-warning{% endif %}" 
+                        data-username="{{ u.username|lower }}"
+                        data-email="{{ u.email|lower }}"
+                        data-nombre="{{ u.first_name|lower }} {{ u.last_name|lower }}">
+                        
+                        <!-- ID -->
+                        <td class="text-muted small">#{{ u.id }}</td>
+                        
+                        <!-- Username -->
+                        <td>
+                            <strong>{{ u.username }}</strong>
+                            {% if u.id == user.id %}
+                                <span class="badge bg-primary ms-1">Tú</span>
+                            {% endif %}
+                            {% if u.is_superuser and not u.id == user.id %}
+                                <span class="badge bg-danger ms-1">Super</span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Email (SIEMPRE visible para admin) -->
+                        <td>
+                            {% if u.email %}
+                                <a href="mailto:{{ u.email }}" class="text-decoration-none" title="Enviar email">
+                                    {{ u.email }}
+                                </a>
+                            {% else %}
+                                <span class="text-muted fst-italic">No registrado</span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Nombre completo -->
+                        <td>
+                            {{ u.first_name|default:"-" }} {{ u.last_name|default:"" }}
+                            {% if not u.first_name and not u.last_name %}
+                                <span class="text-muted small d-block">Sin nombre</span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Estado de cuenta -->
+                        <td>
+                            {% if u.is_active %}
+                                <span class="badge bg-success status-badge">
+                                    ✅ Activo
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary status-badge">
+                                    ⏸️ Inactivo
+                                </span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Rol -->
+                        <td>
+                            {% if u.is_superuser %}
+                                <span class="role-badge role-superuser">👑 Super Admin</span>
+                            {% elif u.is_staff %}
+                                <span class="role-badge role-admin">🔧 Admin</span>
+                            {% else %}
+                                <span class="role-badge role-user">👤 Usuario</span>
+                            {% endif %}
+                        </td>
+                        
+                        <!-- Fecha de registro -->
+                        <td class="text-muted small">
+                            {{ u.date_joined|date:"d/m/Y" }}
+                            <br>
+                            <small class="text-muted">{{ u.date_joined|date:"H:i" }}</small>
+                        </td>
+                        
+                        <!-- 🔧 Acciones -->
+                        <td>
+                            <div class="d-flex flex-wrap gap-1 justify-content-center">
+                                
+                                <!-- ✏️ Editar usuario (enlace a vista detallada) -->
+                                <a href="{% url 'admin_editar_usuario' u.id %}" 
+                                   class="btn btn-sm btn-outline-primary" 
+                                   title="Editar datos de {{ u.username }}"
+                                   {% if u.id == user.id and not user.is_superuser %}disabled{% endif %}>
+                                    ✏️
+                                </a>
+                                
+                                <!-- 🔓/🔒 Toggle estado activo (POST a URL específica) -->
+                                {% if u.is_active %}
+                                <form method="post" action="{% url 'admin_toggle_activo' u.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn btn-sm btn-outline-warning" 
+                                            title="Desactivar cuenta de {{ u.username }}"
+                                            {% if u.id == user.id and not user.is_superuser %}disabled{% endif %}
+                                            onclick="return confirm('¿Desactivar cuenta de {{ u.username }}? No podrá iniciar sesión.')">
+                                        ⏸️
+                                    </button>
+                                </form>
+                                {% else %}
+                                <form method="post" action="{% url 'admin_toggle_activo' u.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn btn-sm btn-outline-success" 
+                                            title="Activar cuenta de {{ u.username }}">
+                                        ▶️
+                                    </button>
+                                </form>
+                                {% endif %}
+                                
+                                <!-- 👑/👤 Toggle rol admin (POST a URL específica) -->
+                                {% if u.is_staff and not u.is_superuser %}
+                                <form method="post" action="{% url 'admin_toggle_staff' u.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn btn-sm btn-outline-secondary" 
+                                            title="Quitar rol admin a {{ u.username }}"
+                                            {% if u.id == user.id and not user.is_superuser %}disabled{% endif %}
+                                            onclick="return confirm('¿Quitar rol admin a {{ u.username }}?')">
+                                        👤
+                                    </button>
+                                </form>
+                                {% elif not u.is_staff %}
+                                <form method="post" action="{% url 'admin_toggle_staff' u.id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" 
+                                            class="btn btn-sm btn-outline-warning" 
+                                            title="Dar rol admin a {{ u.username }}">
+                                        👑
+                                    </button>
+                                </form>
+                                {% else %}
+                                <!-- Superuser: no mostrar botón de toggle de rol -->
+                                <button class="btn btn-sm btn-outline-secondary" disabled title="Superusuario: rol fijo">
+                                    🔒
+                                </button>
+                                {% endif %}
+                                
+                                <!-- 🔗 Ir al chat con este usuario -->
+                                <a href="{% url 'chat_detalle' u.id %}" 
+                                   class="btn btn-sm btn-outline-info" 
+                                   title="Iniciar chat con {{ u.username }}">
+                                    💬
+                                </a>
+                                
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Mensaje si no hay usuarios -->
+        {% if not usuarios %}
+        <div class="card-body text-center py-5">
+            <p class="text-muted fs-5 mb-0">📭 No hay usuarios registrados además de ti.</p>
+            <small class="text-muted">Invita a otros a registrarse en el sistema.</small>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ℹ️ Notas de seguridad -->
+    <div class="alert alert-info mt-4 mb-0">
+        <h6 class="alert-heading mb-2">🔐 Notas de seguridad:</h6>
+        <ul class="mb-0 small">
+            <li>Las contraseñas <strong>nunca</strong> son editables desde este panel (solo vía recuperación o cambio propio).</li>
+            <li>Los mensajes de chat están cifrados end-to-end: ni siquiera como admin puedes leerlos en la base de datos.</li>
+            <li>Los emails son visibles solo en este panel administrativo por privacidad.</li>
+            <li>Para eliminar usuarios permanentemente, usa el <a href="/admin/auth/user/" class="alert-link" target="_blank">admin nativo de Django</a>.</li>
+        </ul>
+    </div>
+</div>
+
+<!-- Estilos adicionales -->
+<style>
+.stat-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+}
+.status-badge, .role-badge {
+    font-size: 0.75rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+}
+.role-superuser { background: #ffe6e6; color: #c00; }
+.role-admin { background: #cce5ff; color: #004085; }
+.role-user { background: #e2e3e5; color: #383d41; }
+.btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+/* Responsive para móviles */
+@media (max-width: 768px) {
+    .table-responsive table {
+        font-size: 0.85rem;
+    }
+    .table-responsive th, 
+    .table-responsive td {
+        padding: 8px 6px;
+    }
+    .actions {
+        flex-direction: column;
+        align-items: center;
+    }
+    .btn-sm {
+        padding: 4px 8px;
+        font-size: 0.75rem;
+    }
+}
+</style>
+
+<!-- Script para búsqueda en tabla -->
+<script>
+function filtrarTabla() {
+    const input = document.getElementById('searchInput');
+    const filter = input.value.toLowerCase().trim();
+    const table = document.getElementById('usuariosTable');
+    const rows = table.getElementsByTagName('tr');
+    
+    // Saltar el header (primera fila)
+    for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const username = row.dataset.username || '';
+        const email = row.dataset.email || '';
+        const nombre = row.dataset.nombre || '';
+        
+        // Mostrar si coincide con algún campo
+        const coincide = username.includes(filter) || 
+                        email.includes(filter) || 
+                        nombre.includes(filter);
+        
+        row.style.display = coincide ? '' : 'none';
+    }
+}
+
+function resetFiltros() {
+    document.getElementById('searchInput').value = '';
+    filtrarTabla();
+}
+
+// Auto-focus en buscador al cargar
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+        searchInput.focus();
+    }
+});
+</script>
+{% endblock %}

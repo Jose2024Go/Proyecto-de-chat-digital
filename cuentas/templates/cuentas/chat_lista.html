@@ -1,0 +1,141 @@
+{% extends 'cuentas/base.html' %}
+{% load static %}
+
+{% block title %}💬 Mis Conversaciones{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">💬 Mis Conversaciones</h2>
+            <p class="text-muted mb-0">Chatea de forma segura con otros usuarios</p>
+        </div>
+        <a href="{% url 'perfil' %}" class="btn btn-outline-secondary">
+            ← Volver al perfil
+        </a>
+    </div>
+
+    <!-- Mensajes de información -->
+    {% if messages %}
+    <div class="messages mb-3">
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Lista de conversaciones -->
+    {% if conversaciones %}
+    <div class="row g-3">
+        {% for conv in conversaciones %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card conversation-card h-100 {% if conv.no_leidos > 0 %}border-primary{% endif %}">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h5 class="card-title mb-1">
+                                <a href="{% url 'chat_detalle' conv.usuario.id %}" class="text-decoration-none text-dark">
+                                    {{ conv.usuario.username }}
+                                </a>
+                            </h5>
+                            <small class="text-muted">
+                                {% if conv.ultima_actividad %}
+                                    {{ conv.ultima_actividad|date:"d/m/Y H:i" }}
+                                {% else %}
+                                    Sin mensajes
+                                {% endif %}
+                            </small>
+                        </div>
+                        {% if conv.no_leidos > 0 %}
+                        <span class="badge bg-primary rounded-pill">
+                            {{ conv.no_leidos }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Último mensaje -->
+                    {% if conv.ultimo_mensaje %}
+                    <div class="last-message mt-2 p-2 rounded {% if conv.ultimo_mensaje.sender == user %}bg-light{% else %}bg-primary bg-opacity-10{% endif %}">
+                        <small class="{% if conv.ultimo_mensaje.sender == user %}text-muted{% else %}text-dark{% endif %}">
+                            {% if conv.ultimo_mensaje.sender == user %}
+                                Tú: 
+                            {% endif %}
+                            {{ conv.ultimo_mensaje.get_preview|default:"[Mensaje cifrado]" }}
+                        </small>
+                    </div>
+                    {% else %}
+                    <div class="text-muted mt-2">
+                        <small>Sin mensajes aún. ¡Inicia la conversación!</small>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Footer con botón -->
+                <div class="card-footer bg-transparent border-top-0">
+                    <a href="{% url 'chat_detalle' conv.usuario.id %}" class="btn btn-primary btn-sm w-100">
+                        💬 Abrir chat
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% else %}
+    <!-- Sin conversaciones -->
+    <div class="text-center py-5">
+        <div class="mb-4">
+            <span style="font-size: 4rem;">💬</span>
+        </div>
+        <h4 class="text-muted mb-2">No tienes conversaciones aún</h4>
+        <p class="text-muted mb-4">
+            Inicia una conversación con otros usuarios del sistema
+        </p>
+        <a href="{% url 'lista_usuarios' %}" class="btn btn-primary btn-lg">
+            👥 Ver usuarios disponibles
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Información de seguridad -->
+    <div class="alert alert-info mt-4 mb-0">
+        <h6 class="alert-heading mb-2">🔐 Chat Cifrado End-to-End</h6>
+        <ul class="mb-0 small">
+            <li>Todos los mensajes se cifran antes de guardarse en la base de datos.</li>
+            <li>Solo tú y el destinatario pueden leer los mensajes.</li>
+            <li>Ni siquiera los administradores pueden ver el contenido de tus conversaciones.</li>
+            <li>Los mensajes se almacenan cifrados con Fernet (AES-128-CBC con HMAC).</li>
+        </ul>
+    </div>
+</div>
+
+<!-- Estilos personalizados -->
+<style>
+.conversation-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: pointer;
+}
+.conversation-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.conversation-card a {
+    text-decoration: none;
+}
+.last-message {
+    word-wrap: break-word;
+    max-height: 60px;
+    overflow: hidden;
+}
+.card-footer {
+    padding: 0.75rem;
+}
+.badge {
+    font-size: 0.75rem;
+}
+</style>
+{% endblock %}
